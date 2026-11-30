@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pokémon Hall of Fame</title>
 <script>
-if(location.hash==="#library")location.replace("../game-library.html");
+if(location.hash==="#library")location.replace("../index.html");
 else if(!location.hash)history.replaceState(null,"","#overview");
 try {
  if (sessionStorage.getItem("trainer.session.v1")) document.documentElement.classList.add("resuming");

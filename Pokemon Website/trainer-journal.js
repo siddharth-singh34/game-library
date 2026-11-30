@@ -37,7 +37,7 @@ function journalContext() {
  brand.href=atLibrary?"#library":"#overview";
  brand.lastChild.textContent=atLibrary?"Game Journal":"Hall of Fame";
  const inTools=S.p==="Extras", inGame=Object.hasOwn(P,S.p);
- const parts=['<a href="../game-library.html">Game library</a>','<a href="#overview">Pokémon</a>'];
+ const parts=['<a href="../index.html">Game library</a>','<a href="#overview">Pokémon</a>'];
  if(inTools){
   if(S.g)parts.push('<a href="#extras">Journal index</a>',esc(EX_INFO[EX.indexOf(S.g)][0]));
   else parts.push("Journal index");
@@ -136,8 +136,8 @@ document.addEventListener("click",event=>{
  if(card){event.preventDefault();delete card.dataset.preview}
 });
 function trackingHome(){
- location.replace("../game-library.html");
- return '<section class="card"><div class="ch"><h2>Game library</h2></div><a href="../game-library.html">Open game library</a></section>';
+ location.replace("../index.html");
+ return '<section class="card"><div class="ch"><h2>Game library</h2></div><a href="../index.html">Open game library</a></section>';
 }
 
 function championTrainerScene(){

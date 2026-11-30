@@ -16,7 +16,7 @@ A personal game library with a Pokémon tracker that turns save files into Poké
 ## Try it locally
 
 1. Download or clone this repository.
-2. Open **game-library.html** in a recent desktop Chrome browser.
+2. Open **index.html** in a recent desktop Chrome browser.
 3. Choose **Create account**, then select the **Pokémon** tile.
 4. To start tracking a playthrough, choose **Profile → Import save** in the Pokémon journal.
 
@@ -30,7 +30,7 @@ Pokémon is the first game-tracking section in Game Library. Future updates are 
 
 | Path | Contents |
 | --- | --- |
-| `game-library.html` | Main library and platform selection |
+| `index.html` | Main library and platform selection |
 | `profile-login.js` | Local account creation, sign-in, and encrypted journal storage |
 | `Pokemon Website/` | Pokémon journal, save import, guides, and game artwork |
 | `docs/screenshots/` | Screenshots from the running app |

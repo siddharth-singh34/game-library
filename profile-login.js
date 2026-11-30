@@ -87,7 +87,7 @@
   revision++;
   await flush();
   window.profileStorage={getItem:name=>records[name]??null,setItem(name,value){if(records[name]!==String(value)){records[name]=String(value);changed()}},removeItem(name){delete records[name];changed()}};
-  window.lockTrainerProfile=async()=>{try{await flush();sessionStorage.removeItem(sessionKey);location.replace("../game-library.html")}catch{alert("Unable to save changes. Export a backup before signing out.")}};
+  window.lockTrainerProfile=async()=>{try{await flush();sessionStorage.removeItem(sessionKey);location.replace("../index.html")}catch{alert("Unable to save changes. Export a backup before signing out.")}};
   sessionStorage.setItem(sessionKey,session);
   document.open();
   document.write(html);
