@@ -1,0 +1,8 @@
+*.sav
+*.dsv
+*.srm
+*.bak
+Old Versions/
+profile-package.js
+profile-recovery.js
+.env
