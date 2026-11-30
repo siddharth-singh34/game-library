@@ -2,6 +2,8 @@
 
 A personal game library with a Pokémon tracker that turns save files into Pokédex records, team snapshots, and Hall of Fame collections.
 
+[Open Game Library](https://game-library.siddharth-singh341710.workers.dev/)
+
 ![Game Library home showing Pokémon, Steam, PlayStation, and Epic Games](docs/screenshots/library.png)
 
 ## Inside the Pokémon journal
