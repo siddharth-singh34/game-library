@@ -22,7 +22,9 @@ A personal game library with a Pokémon tracker that turns save files into Poké
 
 Accounts and encrypted journal records are stored in the browser you use. Use the journal’s backup export before clearing browser data or moving to another device. The screenshots show a fresh demo account.
 
-The Pokémon section is available now. Steam, PlayStation, and Epic Games are placeholder collections.
+## Planned platforms
+
+Pokémon is the first game-tracking section in Game Library. Future updates are planned to give **Steam**, **Epic Games**, and **PlayStation** their own collections, so you can track the games you play on each platform from the same library. For now, their tiles are previews. Each tile will open its collection once that platform is supported.
 
 ## Project layout
 
