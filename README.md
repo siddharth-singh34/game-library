@@ -15,14 +15,13 @@ A personal game library with a Pokémon tracker that turns save files into Poké
 
 ![Nintendo 3DS collection showing game covers and progress for a fresh account](docs/screenshots/pokemon-library.png)
 
-## Try it locally
+## Run and deploy the sync service
 
-1. Download or clone this repository.
-2. Open **index.html** in a recent desktop Chrome browser.
-3. Sign in with the owner account, then select the **Pokémon** tile.
-4. To start tracking a playthrough, choose **Profile → Import save** in the Pokémon journal.
+Run `npm ci`, then `npx wrangler d1 migrations apply DB --local`, `python scripts/enroll.py --local`, and `npm run dev`. Open the HTTP address printed by Wrangler. Run `npm test` for the authentication, migration, and synchronization suite.
 
-Sign-in is restricted to the owner. Encrypted journal records are stored in the browser you use. Use the journal’s backup export before clearing browser data or moving to another device. The screenshots show a fresh demo account.
+For production, sign in with `npx wrangler login`, create the database with `npx wrangler d1 create game-library`, and put its returned `database_id` in the existing `DB` entry in `wrangler.jsonc`. Run `npx wrangler d1 migrations apply DB --remote`, then `python scripts/enroll.py` for each approved account and `npm run deploy`.
+
+Use the existing email and password during enrollment. First sign in from the browser and site address holding the old encrypted journal. Other devices can then sign in to retrieve the synchronized records. For a journal on a different origin, use Export backup there and Restore backup on the hosted site. Keep the original until you verify the imported teams and checkpoints. Reconstructed checkpoints embedded in older private site builds may be absent from their backup.
 
 ## Planned platforms
 

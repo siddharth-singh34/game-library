@@ -1,22 +1,6 @@
-"use strict";
-(()=>{
- const nativeStore=window.localStorage;
- const encoder=new TextEncoder(),decoder=new TextDecoder();
- const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
- function encode(bytes){
-  let text="";
-  for(let offset=0;offset<bytes.length;offset+=32768)text+=String.fromCharCode(...bytes.subarray(offset,offset+32768));
-  return btoa(text);
- }
- async function decrypt(key,record,domain){
-  return crypto.subtle.decrypt({name:"AES-GCM",iv:decode(record.iv),additionalData:encoder.encode(domain)},key,decode(record.data));
- }
- const sessionKey="owner.session.v1";
- async function passwordKey(email,password,salt){
-  const material=await crypto.subtle.importKey("raw",encoder.encode(JSON.stringify([email,password])),"PBKDF2",false,["deriveBits"]);
-  return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:decode(salt),iterations:600000,hash:"SHA-256"},material,256));
- }
-
+import {api,credentials,bytes,importKey,legacyRecords,loadJournal} from "./sync.js";
+const sessionKey="journal.sync.session";
+const form=document.querySelector("form"),status=document.querySelector("[role=status]");
  function installProfileMenu(header, actions){
   if(!header || !actions.length)return;
   const group=document.createElement("div");
@@ -39,60 +23,6 @@
   style.textContent=`.account-menu{position:relative;margin-inline-start:auto;z-index:50}.account-trigger{font:inherit;font-weight:700;padding:9px 15px;border:1px solid currentColor;border-radius:9px;cursor:pointer;background:#fff2cb;color:#292525}#account-actions{position:absolute;inset-inline-end:0;top:100%;padding-top:5px;min-width:155px}#account-actions[hidden]{display:none}#account-actions>div{padding:5px;border:1px solid #adb6ae;border-radius:10px;background:#fffdf7;box-shadow:0 6px 20px #10151c33}#account-actions button{display:block;width:100%;margin:0;text-align:start;background:transparent;border:0;border-radius:6px;color:#213831;font:inherit;padding:9px 12px;cursor:pointer}#account-actions button:is(:hover,:focus-visible){background:#e5eee8}@media(prefers-reduced-motion:no-preference){#account-actions>div{animation:account-roll .15s ease-out;transform-origin:top right}@keyframes account-roll{from{opacity:0;transform:translateY(-4px) scaleY(.94)}}}`;
   document.head.append(style);
  }
- async function unlock(bytes){
-  const verifier=encode(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)));
-  if(verifier!=="8Z9SokWSaQkue3TVrsqqVncWcG3eJVM9orfT6fNzIlA=")throw Error("The email or password didn’t unlock this profile.");
-  const vaultKey="owner.journal.v1",session=encode(bytes);
-  const key=await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["encrypt","decrypt"]);
-  const stored=nativeStore.getItem(vaultKey);
-  const records=stored?JSON.parse(decoder.decode(await decrypt(key,JSON.parse(stored),"journal-data-v1"))):{};
-  if(document.documentElement.hasAttribute("data-library")){
-   sessionStorage.setItem(sessionKey,session);
-   form.reset();
-   document.querySelector(".login").hidden=true;
-   document.getElementById("library-home").hidden=false;
-   const logout=document.getElementById("library-logout");
-   logout.hidden=false;
-   installProfileMenu(logout.parentElement,[logout]);
-   logout.onclick=()=>{sessionStorage.removeItem(sessionKey);location.reload()};
-   addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
-   return;
-  }
-  const packed=decode(window.freshJournal);
-  const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  let pending=Promise.resolve(),revision=0,saved=0;
-  function flush(){
-   const target=revision;
-   pending=pending.catch(()=>{}).then(async()=>{
-    if(saved>=target)return;
-    const version=revision,iv=crypto.getRandomValues(new Uint8Array(12));
-    const data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode("journal-data-v1")},key,encoder.encode(JSON.stringify(records)));
-    nativeStore.setItem(vaultKey,JSON.stringify({iv:encode(iv),data:encode(new Uint8Array(data))}));
-    saved=version;
-   });
-   return pending;
-  }
-  function changed(){
-   revision++;
-   flush().catch(()=>{if(typeof toast==="function")toast("Encrypted changes could not be saved. Keep this tab open and export a backup.")});
-  }
-  revision++;
-  await flush();
-  window.profileStorage={getItem:name=>records[name]??null,setItem(name,value){if(records[name]!==String(value)){records[name]=String(value);changed()}},removeItem(name){delete records[name];changed()}};
-  window.lockTrainerProfile=async()=>{try{await flush();sessionStorage.removeItem(sessionKey);location.replace("../index.html")}catch{alert("Unable to save changes. Export a backup before signing out.")}};
-  sessionStorage.setItem(sessionKey,session);
-  document.open();
-  document.write(html);
-  document.close();
-  function attachMenu(){
-   const mast=document.querySelector(".journal-mast");
-   if(mast)installProfileMenu(mast,[mast.querySelector("[data-imp]"),mast.querySelector('[onclick*="lockTrainerProfile"]')].filter(Boolean));
-  }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",attachMenu,{once:true});else attachMenu();
-  addEventListener("beforeunload",e=>{if(revision!==saved){e.preventDefault();e.returnValue=""}});
-  addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
- }
- const form=document.querySelector("form"),status=document.querySelector("[role=status]");
  function showPassword(button,visible){
   const input=document.getElementById(button.getAttribute("aria-controls"));
   input.type=visible?"text":"password";
@@ -101,23 +31,99 @@
  }
  const eyes=form.querySelectorAll(".eye");
  for(const eye of eyes)eye.onclick=()=>showPassword(eye,!eye.classList.contains("visible"));
- async function signIn(savedKey){
-  const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Unlocking profile…";
-  try{
-   await navigator.locks.request("trainer-profile-session",{ifAvailable:true},async lock=>{
-    if(!lock)throw Error("This profile is open in another tab. Sign out there first.");
-    try{
-     const bytes=savedKey?decode(savedKey):await passwordKey(form.email.value.trim().toLowerCase(),form.password.value,"iG/klZkVV7Z4njn3WI/rN5rD+a4=");
-     await unlock(bytes);
-    }catch(error){if(savedKey)sessionStorage.removeItem(sessionKey);throw error}
-    await new Promise(()=>{});
-   });
-  }catch(error){document.documentElement.classList.remove("resuming");status.textContent=error.message;form.password.value="";form.password.focus();button.disabled=false}
+
+function notice(message){
+ let box=document.getElementById("sync-notice");
+ if(!box){
+  box=document.createElement("div");box.id="sync-notice";box.setAttribute("role","status");
+  box.style.cssText="position:fixed;bottom:12px;left:12px;z-index:10001;max-width:min(90vw,480px);background:#fff8df;color:#233831;padding:12px;border-radius:8px";
+  document.body.append(box);
  }
- form.onsubmit=e=>{
-  e.preventDefault();
-  if(form.reportValidity())signIn();
- };
- const savedKey=sessionStorage.getItem(sessionKey);
- if(savedKey)signIn(savedKey);
-})();
+ box.textContent=message;
+}
+async function show(session,email,password){
+ const journal=await loadJournal(session.id,await importKey(session.key));
+ let migrationWarning="";
+ if(password){
+  try{
+   for(const source of await legacyRecords(localStorage,email,password)){
+    const marker="journal.migrated."+session.id+"."+source.name;
+    if(localStorage.getItem(marker))continue;
+    await journal.migrate(source.records);
+    localStorage.setItem(marker,"1");
+   }
+  }catch{migrationWarning="Local migration needs attention. Your original records are preserved. Export the original journal backup and review it before restoring."}
+ }
+ const library=document.documentElement.hasAttribute("data-library");
+ async function logout(){
+  try{
+   await journal.flush();
+   await api("logout","POST",{},session.id);
+   sessionStorage.removeItem(sessionKey);location.replace(library?"./index.html":"../index.html");
+  }catch(e){notice(e.message)}
+ }
+ sessionStorage.setItem(sessionKey,JSON.stringify(session));
+ form.reset();
+ if(library){
+  document.querySelector(".login").hidden=true;
+  document.getElementById("library-home").hidden=false;
+  const button=document.getElementById("library-logout");button.hidden=false;
+  button.onclick=logout;installProfileMenu(button.parentElement,[button]);
+ }else{
+  window.profileStorage=journal.storage;
+  window.lockTrainerProfile=logout;
+  const packed=bytes(window.freshJournal);
+  const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  document.open();document.write(html);document.close();
+  function attachMenu(){
+   const mast=document.querySelector(".journal-mast");
+   if(mast)installProfileMenu(mast,[mast.querySelector("[data-imp]"),mast.querySelector('[onclick*="lockTrainerProfile"]')].filter(Boolean));
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",attachMenu,{once:true});else attachMenu();
+ }
+ function issue(e){
+  if(e.status===401){sessionStorage.removeItem(sessionKey);notice("Session expired. Sign in again to sync your saved local draft.");return}
+  notice(e.message);
+  if(journal.conflict()){
+   const button=document.createElement("button");button.textContent="Save local copy and load cloud journal";
+   button.onclick=async()=>{
+    if(!confirm("Download a backup of this device’s journal and open the cloud version?"))return;
+    journal.exportDraft();await journal.discard();location.reload();
+   };
+   document.querySelector("#sync-notice").append(" ",button);
+  }
+ }
+ window.addEventListener("journal-sync-error",e=>issue(e.detail));
+ if(migrationWarning)notice(migrationWarning);
+ async function refresh(){if(!document.hidden)try{await journal.refresh()}catch(e){issue(e)}}
+ window.addEventListener("online",refresh);window.addEventListener("focus",refresh);
+ setInterval(refresh,30000);
+ if(journal.dirty())journal.flush().catch(issue);
+ addEventListener("beforeunload",e=>{if(journal.dirty()){e.preventDefault();e.returnValue=""}});
+ addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+}
+async function signIn(saved){
+ const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Signing in…";
+ try{
+  await navigator.locks.request("trainer-profile-session",{ifAvailable:true},async lock=>{
+   if(!lock)throw Error("The journal is already open in another tab.");
+   const email=form.email.value.trim().toLowerCase(),password=form.password.value;
+   let session;
+   if(saved){
+    session=JSON.parse(saved);
+    if((await api("session")).id!==session.id)throw Error("Sign in again.");
+   }else{
+    const {proof,key}=await credentials(email,password);
+    const {id}=await api("login","POST",{email,proof});session={id,key};
+   }
+   await show(session,email,password);
+   await new Promise(()=>{});
+  });
+ }catch(e){
+  sessionStorage.removeItem(sessionKey);document.documentElement.classList.remove("resuming");
+  status.textContent=e.message;form.password.value="";form.password.focus();button.disabled=false;
+ }
+}
+form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())signIn()};
+const saved=sessionStorage.getItem(sessionKey);
+if(saved)signIn(saved);
